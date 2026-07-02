@@ -10,6 +10,8 @@ import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 @Service
 public class GeminiService {
@@ -25,19 +27,14 @@ public class GeminiService {
 
             String url = apiUrl + "?key=" + apiKey;
 
-            String body = """
-            {
-              "contents": [
-                {
-                  "parts": [
-                    {
-                      "text": "%s"
-                    }
-                  ]
-                }
-              ]
-            }
-            """.formatted(mensaje.replace("\"", "\\\""));
+            ObjectMapper mapper = new ObjectMapper();
+            ObjectNode rootNode = mapper.createObjectNode();
+            ArrayNode contentsArray = rootNode.putArray("contents");
+            ObjectNode contentsNode = contentsArray.addObject();
+            ArrayNode partsArray = contentsNode.putArray("parts");
+            ObjectNode partsNode = partsArray.addObject();
+            partsNode.put("text", mensaje);
+            String body = mapper.writeValueAsString(rootNode);
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
@@ -47,8 +44,7 @@ public class GeminiService {
             ResponseEntity<String> response =
                     restTemplate.postForEntity(url, request, String.class);
 
-         ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(response.getBody());
+         JsonNode root = mapper.readTree(response.getBody());
 
         return root
                 .path("candidates")
@@ -60,7 +56,8 @@ public class GeminiService {
                 .asText();
 
         } catch (Exception e) {
-            return "No pude obtener una respuesta de Gemini.";
+            System.err.println("Error al llamar a Gemini API: " + e.getMessage());
+            throw new RuntimeException("Error en la API de Gemini: " + e.getMessage());
         }
     }
 }
